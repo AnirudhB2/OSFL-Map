@@ -1,0 +1,891 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OSFL & OFFL 2026 Map</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background-color: #f1f5f9;
+      color: #0f172a;
+    }
+    #map {
+      width: 100%;
+      height: 100%;
+      min-height: 520px;
+      z-index: 1;
+      background: #e2e8f0;
+    }
+    @media (min-width: 1024px) {
+      #map {
+        height: 100vh;
+      }
+      .control-panel {
+        height: 100vh;
+        overflow-y: auto;
+      }
+    }
+    .club-marker-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      cursor: pointer;
+      transition: transform 0.15s ease;
+    }
+    .club-marker-wrap:hover {
+      transform: scale(1.14);
+      z-index: 9999 !important;
+    }
+    .club-logo-ring {
+      width: 44px;
+      height: 44px;
+      background: transparent;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+    .club-logo-ring img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+    }
+    .club-fallback {
+      width: 40px;
+      height: 40px;
+      border-radius: 9999px;
+      border: 2px solid #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 13px;
+      color: #ffffff;
+      letter-spacing: -0.02em;
+    }
+    .club-city-pill {
+      margin-top: 2px;
+      background: rgba(15, 23, 42, 0.88);
+      color: #f8fafc;
+      font-size: 10px;
+      font-weight: 600;
+      padding: 1px 6px;
+      border-radius: 9999px;
+      white-space: nowrap;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.3);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.15s ease;
+    }
+    .club-marker-wrap:hover .club-city-pill,
+    .club-marker-wrap.is-field-zoom .club-city-pill {
+      opacity: 1;
+    }
+    .leaflet-popup-content-wrapper {
+      background: #ffffff;
+      color: #0f172a;
+      border-radius: 12px;
+      border: 1px solid #cbd5e1;
+      box-shadow: 0 10px 25px rgba(15, 23, 42, 0.25);
+    }
+    .leaflet-popup-tip {
+      background: #ffffff;
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-900 antialiased">
+
+  <div class="flex flex-col lg:flex-row min-h-screen">
+    <!-- Left Control Box -->
+    <aside class="w-full lg:w-[270px] xl:w-[290px] bg-white border-b lg:border-b-0 lg:border-r border-slate-200 control-panel shrink-0 p-5 flex flex-col gap-4 shadow-sm z-20">
+      <div>
+        <label for="seasonSelect" class="block text-sm font-bold text-slate-800 mb-1.5">Season</label>
+        <select id="seasonSelect" class="w-full bg-slate-50 border border-slate-300 text-slate-900 text-sm font-medium rounded-lg px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-amber-500">
+          <option value="ALL">All</option>
+          <option value="OSFL">OSFL 2026</option>
+          <option value="OFFL">OFFL 2026</option>
+        </select>
+      </div>
+
+      <div>
+        <label for="ageSelect" class="block text-sm font-bold text-slate-800 mb-1.5">Age</label>
+        <select id="ageSelect" class="w-full bg-slate-50 border border-slate-300 text-slate-900 text-sm font-medium rounded-lg px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-amber-500">
+          <option value="ALL">All</option>
+          <option value="U10">U10</option>
+          <option value="U12">U12</option>
+          <option value="U14">U14</option>
+          <option value="U16">U16</option>
+          <option value="U18">U18</option>
+        </select>
+      </div>
+
+      <div>
+        <label for="tierSelect" class="block text-sm font-bold text-slate-800 mb-1.5">Tier</label>
+        <select id="tierSelect" class="w-full bg-slate-50 border border-slate-300 text-slate-900 text-sm font-medium rounded-lg px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-amber-500">
+          <option value="ALL">All</option>
+          <option value="AAA">AAA</option>
+          <option value="AA">AA</option>
+          <option value="A">A</option>
+        </select>
+      </div>
+
+      <div>
+        <label for="conferenceSelect" class="block text-sm font-bold text-slate-800 mb-1.5">Conference</label>
+        <select id="conferenceSelect" class="w-full bg-slate-50 border border-slate-300 text-slate-900 text-sm font-medium rounded-lg px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-amber-500">
+          <option value="ALL">All</option>
+          <option value="East">East</option>
+          <option value="West">West</option>
+        </select>
+      </div>
+
+      <button id="fitMapBtn" type="button" class="w-full px-3 py-2 rounded-lg text-xs font-semibold bg-slate-100 border border-slate-300 text-slate-800 hover:bg-slate-200 transition cursor-pointer">
+        Fit Map to Teams
+      </button>
+
+      <div id="sidebarStatus" class="text-xs text-slate-500 mt-auto pt-2 border-t border-slate-200">
+        Loading teams...
+      </div>
+    </aside>
+
+    <!-- Full Map Area -->
+    <main class="flex-1 relative">
+      <div id="map"></div>
+      <div class="absolute top-3 right-3 z-[400] bg-white/95 backdrop-blur border border-slate-300 rounded-xl px-3 py-1.5 shadow text-xs font-semibold text-slate-800">
+        <span id="mapStatusBadge">Loading...</span>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    const CLUBS = {
+      brampton_bulldogs: {
+        id: 'brampton_bulldogs', name: 'Brampton Bulldogs', city: 'Brampton, ON',
+        lat: 43.6940, lng: -79.7820, fieldLat: 43.69861, fieldLng: -79.75139,
+        fieldName: 'Central Peel Secondary School', fieldAddress: '32 Kennedy Rd N, Brampton, ON',
+        color: '#b91c1c', initials: 'BB',
+        logo: 'https://osfl.club/wp-content/uploads/sites/73/2023/04/Brampton_Bulldogs.png'
+      },
+      brantford_bisons: {
+        id: 'brantford_bisons', name: 'Brantford Bisons', city: 'Brantford, ON',
+        lat: 43.1400, lng: -80.2600, fieldLat: 43.1700, fieldLng: -80.2700,
+        fieldName: 'Bisons Alumni / North Park Sports Complex', fieldAddress: '254 North Park St, Brantford, ON',
+        color: '#1e3a8a', initials: 'BF',
+        logo: 'https://osfl.club/wp-content/uploads/sites/73/2023/04/Brantford_Bisons.png'
+      },
+      burlington_stampeders: {
+        id: 'burlington_stampeders', name: 'Burlington Stampeders', city: 'Burlington, ON',
+        lat: 43.3862, lng: -79.8371, fieldLat: 43.35967, fieldLng: -79.76720,
+        fieldName: 'Nelson Stadium', fieldAddress: '4181 New St, Burlington, ON',
+        color: '#dc2626', initials: 'BS',
+        logo: 'https://osfl.club/wp-content/uploads/sites/73/2023/04/Burlington_Stampeders.png'
+      },
+      cambridge_lions: {
+        id: 'cambridge_lions', name: 'Cambridge Lions', city: 'Cambridge, ON',
+        lat: 43.3700, lng: -80.2900, fieldLat: 43.41864, fieldLng: -80.31734,
+        fieldName: 'Jacob Hespeler Secondary School', fieldAddress: '355 Holiday Inn Dr, Cambridge, ON',
+        color: '#b45309', initials: 'CL',
+        logo: 'https://osfl.club/wp-content/uploads/sites/73/2023/04/Cambridge_Lions2.png'
+      },
+      chatham_kent_cougars: {
+        id: 'chatham_kent_cougars', name: 'Chatham-Kent Cougars', city: 'Chatham, ON',
+        lat: 42.4000, lng: -82.1800, fieldLat: 42.42178, fieldLng: -82.19175,
+        fieldName: 'Chatham-Kent Secondary School', fieldAddress: '285 McNaughton Ave E, Chatham, ON',
+        color: '#1d4ed8', initials: 'CK',
+        logo: 'https://osfl.club/wp-content/uploads/sites/73/2023/04/Chatham-Kent_Cougars.png'
+      },
+      clarington_knights: {
+        id: 'clarington_knights', name: 'Clarington Knights', city: 'Bowmanville, ON',
+        lat: 43.9200, lng: -78.6800, fieldLat: 43.91139, fieldLng: -78.68750,
+        fieldName: 'Clarington Fields', fieldAddress: '2375 Baseline Rd, Bowmanville, ON',
+        color: '#4338ca', initials: 'CK',
+        logo: 'https://osfl.club/wp-content/uploads/sites/73/2023/04/Clarington_Knights.png'
+      },
+      cornwall_wildcats: {
+        id: 'cornwall_wildcats', name: 'Cornwall Wildcats', city: 'Cornwall, ON',
+        lat: 45.0189, lng: -74.7551, fieldLat: 45.0235, fieldLng: -74.7180,
+        fieldName: 'Joe St Denis Field', fieldAddress: '504 Fourth St E, Cornwall, ON',
+        color: '#0f766e', initials: 'CW',
+        logo: 'https://osfl.club/wp-content/uploads/sites/73/2023/04/Cornwall_Wildcats.png'
+      },
+      cumberland_panthers: {
+        id: 'cumberland_panthers', name: 'Cumberland Panthers', city: 'Orléans (Ottawa), ON',
+        lat: 45.4800, lng: -75.5200, fieldLat: 45.41583, fieldLng: -75.66567,
+        fieldName: 'Gee-Gees Field (Ottawa U)', fieldAddress: '200 Lees Ave, Ottawa, ON',
+        color: '#111827', initials: 'CP',
+        logo: 'https://osfl.club/wp-content/uploads/sites/73/2023/04/Cumberland_Panthers-Black.png'
+      },
+      durham_dolphins: {
+        id: 'durham_dolphins', name: 'Durham Dolphins', city: 'Pickering, ON',
+        lat: 43.8200, lng: -79.1000, fieldLat: 43.85213, fieldLng: -79.09596,
+        fieldName: 'Bev Morgan Field (Pine Ridge)', fieldAddress: '2155 Liverpool Rd, Pickering, ON',
+        color: '#0284c7', initials: 'DD',
+        logo: 'https://osfl.club/wp-content/uploads/sites/73/2023/04/Durham_Dolphins.png'
+      },
+      essex_ravens: {
+        id: 'essex_ravens', name: 'Essex Ravens', city: 'Windsor, ON',
+        lat: 42.3105, lng: -83.0461, fieldLat: 42.29833, fieldLng: -83.06306,
+        fieldName: 'Alumni Field (U of Windsor)', fieldAddress: '2555 College Ave, Windsor, ON',
+        color: '#7c2d12', initials: 'ER',
+        logo: 'https://osfl.club/wp-content/uploads/sites/73/2023/04/Essex_Ravens.png'
+      },
+      etobicoke_eagles: {
+        id: 'etobicoke_eagles', name: 'Etobicoke Eagles', city: 'Etobicoke (Toronto), ON',
+        lat: 43.6363, lng: -79.5419, fieldLat: 43.65385, fieldLng: -79.58458,
+        fieldName: 'Rob Ford Stadium (Centennial Park)', fieldAddress: '56 Centennial Park Rd, Toronto, ON',
+        color: '#15803d', initials: 'EE',
+        logo: 'https://osfl.club/wp-content/uploads/sites/73/2023/04/Etobicoke_Eagles.png'
+      },
+      forest_city_thunderbirds: {
+        id: 'forest_city_thunderbirds', name: 'Forest City Thunderbirds', city: 'London, ON',
+        lat: 42.9660, lng: -81.2100, fieldLat: 42.96520, fieldLng: -81.17840,
+        fieldName: 'City Wide Sports Park', fieldAddress: '1610 Commissioners Rd E, London, ON',
+        color: '#0e7490', initials: 'FC',
+        logo: 'https://osfl.club/wp-content/uploads/sites/73/2023/04/Forest_City_Thunderbirds.png'
+      },
+      guelph_jr_gryphons: {
+        id: 'guelph_jr_gryphons', name: 'Guelph Jr. Gryphons', city: 'Guelph, ON',
+        lat: 43.5500, lng: -80.2500, fieldLat: 43.53510, fieldLng: -80.22670,
+        fieldName: 'Guelph Alumni Stadium', fieldAddress: '15 Lang Way, Guelph, ON',
+        color: '#991b1b', initials: 'GG',
+        logo: 'https://osfl.club/wp-content/uploads/sites/73/2021/11/11-guelph.png'
+      },
+      hamilton_jr_ticats: {
+        id: 'hamilton_jr_ticats', name: 'Hamilton Jr. Tiger-Cats', city: 'Hamilton, ON',
+        lat: 43.2501, lng: -79.8496, fieldLat: 43.26510, fieldLng: -79.91627,
+        fieldName: 'Ron Joyce Stadium (McMaster)', fieldAddress: '1280 Main St W, Hamilton, ON',
+        color: '#ca8a04', initials: 'HT',
+        logo: 'https://osfl.club/wp-content/uploads/sites/73/2023/02/Hamilton_JrTiger-Cats.png'
+      },
+      huronia_stallions: {
+        id: 'huronia_stallions', name: 'Huronia Stallions', city: 'Barrie, ON',
+        lat: 44.3913, lng: -79.6908, fieldLat: 44.44640, fieldLng: -79.76620,
+        fieldName: 'Barrie Community Sports Complex', fieldAddress: '2100 Nursery Rd, Minesing, ON',
+        color: '#1e40af', initials: 'HS',
+        logo: 'https://osfl.club/wp-content/uploads/sites/73/2021/11/13-huronia.png'
+      },
+      kingston_grenadiers: {
+        id: 'kingston_grenadiers', name: 'Kingston Grenadiers', city: 'Kingston, ON',
+        lat: 44.2159, lng: -76.5553, fieldLat: 44.22750, fieldLng: -76.51583,
+        fieldName: 'Richardson Memorial Stadium', fieldAddress: '1025 Hargreaves Way, Kingston, ON',
+        color: '#b91c1c', initials: 'KG',
+        logo: 'https://osfl.club/wp-content/uploads/sites/73/2023/02/Kingston_Grenadiers.png'
+      },
+      london_jr_mustangs: {
+        id: 'london_jr_mustangs', name: 'London Jr. Mustangs', city: 'London, ON',
+        lat: 42.9960, lng: -81.2680, fieldLat: 43.00104, fieldLng: -81.27357,
+        fieldName: 'Western Alumni Stadium', fieldAddress: '100 Philip Aziz Ave, London, ON',
+        color: '#6d28d9', initials: 'LM',
+        logo: 'https://osfl.club/wp-content/uploads/sites/73/2023/02/London_JrMustangs.png'
+      },
+      mississauga_huskies: {
+        id: 'mississauga_huskies', name: 'Mississauga Huskies', city: 'Mississauga, ON',
+        lat: 43.5789, lng: -79.6583, fieldLat: 43.62367, fieldLng: -79.71020,
+        fieldName: 'St. Marcellinus Secondary', fieldAddress: '730 Courtneypark Dr W, Mississauga, ON',
+        color: '#334155', initials: 'MH',
+        logo: 'https://osfl.club/wp-content/uploads/sites/73/2023/02/Hamilton_Huskies.png'
+      },
+      myers_riders: {
+        id: 'myers_riders', name: 'Myers Riders', city: 'Ottawa, ON',
+        lat: 45.2900, lng: -75.7600, fieldLat: 45.41750, fieldLng: -75.66350,
+        fieldName: 'Gee-Gees Field', fieldAddress: '200 Lees Ave, Ottawa, ON',
+        color: '#dc2626', initials: 'MR',
+        logo: 'https://osfl.club/wp-content/uploads/sites/73/2021/11/17-myers.png'
+      },
+      niagara_generals: {
+        id: 'niagara_generals', name: 'Niagara Generals', city: 'St. Catharines, ON',
+        lat: 43.1350, lng: -79.2100, fieldLat: 43.20263, fieldLng: -79.23375,
+        fieldName: 'Governor Simcoe Secondary School', fieldAddress: '15 Glenview Ave, St. Catharines, ON',
+        color: '#0369a1', initials: 'NG',
+        logo: 'https://osfl.club/wp-content/uploads/sites/73/2023/04/Niagara_Generals1.png'
+      },
+      niagara_spears: {
+        id: 'niagara_spears', name: 'Niagara Spears', city: 'St. Catharines, ON',
+        lat: 43.1750, lng: -79.2750, fieldLat: 43.15000, fieldLng: -79.26000,
+        fieldName: 'Kiwanis Field St. Catharines', fieldAddress: '240 St Paul St W, St. Catharines, ON',
+        color: '#991b1b', initials: 'NS',
+        logo: 'https://osfl.club/wp-content/uploads/sites/73/2021/11/18-niagara.png'
+      },
+      north_bay_bulldogs: {
+        id: 'north_bay_bulldogs', name: 'North Bay Bulldogs', city: 'North Bay, ON',
+        lat: 46.3225, lng: -79.4495, fieldLat: 46.2750, fieldLng: -79.4450,
+        fieldName: 'Steve Omischl Sports Complex', fieldAddress: 'Lakeshore Dr, North Bay, ON',
+        color: '#b91c1c', initials: 'NB',
+        logo: 'https://osfl.club/wp-content/uploads/sites/73/2022/01/northbay.png'
+      },
+      north_halton_tide: {
+        id: 'north_halton_tide', name: 'North Halton Crimson Tide', city: 'Georgetown, ON',
+        lat: 43.6499, lng: -79.9050, fieldLat: 43.65031, fieldLng: -79.92098,
+        fieldName: 'Georgetown District High School', fieldAddress: '70 Guelph St, Halton Hills, ON',
+        color: '#be123c', initials: 'NH',
+        logo: 'https://osfl.club/wp-content/uploads/sites/73/2021/11/20-north.png'
+      },
+      north_toronto_sentinels: {
+        id: 'north_toronto_sentinels', name: 'North Toronto Sentinels', city: 'North York (Toronto), ON',
+        lat: 43.7820, lng: -79.4700, fieldLat: 43.78000, fieldLng: -79.45000,
+        fieldName: 'Esther Shiner Civic Stadium', fieldAddress: '5720 Bathurst St, Toronto, ON',
+        color: '#1e293b', initials: 'NT',
+        logo: 'https://osfl.club/wp-content/uploads/sites/73/2026/05/North-Toronto.jpg'
+      },
+      oakville_titans: {
+        id: 'oakville_titans', name: 'Oakville Titans', city: 'Oakville, ON',
+        lat: 43.4501, lng: -79.6829, fieldLat: 43.40110, fieldLng: -79.70690,
+        fieldName: 'Bronte Athletic Park', fieldAddress: '2197 Lakeshore Rd W, Oakville, ON',
+        color: '#1d4ed8', initials: 'OT',
+        logo: 'https://osfl.club/wp-content/uploads/sites/73/2021/11/21-oakville.png'
+      },
+      orangeville_outlaws: {
+        id: 'orangeville_outlaws', name: 'Orangeville Outlaws', city: 'Orangeville, ON',
+        lat: 43.9200, lng: -80.1000, fieldLat: 43.90576, fieldLng: -80.12379,
+        fieldName: 'Westside Secondary School', fieldAddress: '300 Alder St, Orangeville, ON',
+        color: '#ea580c', initials: 'OO',
+        logo: 'https://osfl.club/wp-content/uploads/sites/73/2023/04/Orangeville_Outlaws.png'
+      },
+      oshawa_hawkeyes: {
+        id: 'oshawa_hawkeyes', name: 'Oshawa Hawkeyes', city: 'Oshawa, ON',
+        lat: 43.9000, lng: -78.8500, fieldLat: 43.88780, fieldLng: -78.89100,
+        fieldName: 'Civic Recreation Complex', fieldAddress: '99 Thornton Rd S, Oshawa, ON',
+        color: '#991b1b', initials: 'OH',
+        logo: 'https://osfl.club/wp-content/uploads/sites/73/2023/02/Oshawa_Hawkeyes-1.png'
+      },
+      peel_panthers: {
+        id: 'peel_panthers', name: 'Peel Panthers', city: 'Brampton (Peel), ON',
+        lat: 43.6680, lng: -79.7350, fieldLat: 43.66955, fieldLng: -79.78670,
+        fieldName: 'David Suzuki Secondary School', fieldAddress: '45 Daviselm Dr, Brampton, ON',
+        color: '#0f172a', initials: 'PP',
+        logo: 'https://osfl.club/wp-content/uploads/sites/73/2022/04/peel-panthers.png'
+      },
+      peterborough_wolverines: {
+        id: 'peterborough_wolverines', name: 'Peterborough Wolverines', city: 'Peterborough, ON',
+        lat: 44.3000, lng: -78.3200, fieldLat: 44.32937, fieldLng: -78.31020,
+        fieldName: 'Thomas A. Stewart Secondary School', fieldAddress: '1009 Armour Rd, Peterborough, ON',
+        color: '#b45309', initials: 'PW',
+        logo: 'https://osfl.club/wp-content/uploads/sites/73/2023/02/Peterborough_Wolverines.png'
+      },
+      quinte_skyhawks: {
+        id: 'quinte_skyhawks', name: 'Quinte Skyhawks', city: 'Belleville, ON',
+        lat: 44.1500, lng: -77.4000, fieldLat: 44.15000, fieldLng: -77.41000,
+        fieldName: 'Mary Ann Sills Park', fieldAddress: '140 Palmer Rd, Belleville, ON',
+        color: '#1d4ed8', initials: 'QS',
+        logo: 'https://osfl.club/wp-content/uploads/sites/73/2021/11/30-skyhawks.png'
+      },
+      sarnia_sturgeon: {
+        id: 'sarnia_sturgeon', name: 'Sarnia Sturgeons', city: 'Sarnia, ON',
+        lat: 42.9900, lng: -82.3800, fieldLat: 42.98650, fieldLng: -82.39790,
+        fieldName: 'Norm Perry Park', fieldAddress: '300 Exmouth St, Sarnia, ON',
+        color: '#047857', initials: 'SS',
+        logo: 'https://osfl.club/wp-content/uploads/sites/73/2023/04/Sarnia_Sturgeons.png'
+      },
+      sault_sabercats: {
+        id: 'sault_sabercats', name: 'Sault Sabercats', city: 'Sault Ste. Marie, ON',
+        lat: 46.5200, lng: -84.3300, fieldLat: 46.53985, fieldLng: -84.33368,
+        fieldName: 'Superior Heights C.&V.S.', fieldAddress: '750 North St, Sault Ste. Marie, ON',
+        color: '#1e3a8a', initials: 'SS',
+        logo: 'https://osfl.club/wp-content/uploads/sites/73/2023/04/Sault_Sabercats.png'
+      },
+      scarborough_thunder: {
+        id: 'scarborough_thunder', name: 'Scarborough Thunder', city: 'Scarborough (Toronto), ON',
+        lat: 43.7700, lng: -79.2700, fieldLat: 43.69572, fieldLng: -79.26090,
+        fieldName: 'Birchmount Stadium', fieldAddress: '85 Birchmount Rd, Toronto, ON',
+        color: '#7e22ce', initials: 'ST',
+        logo: 'https://osfl.club/wp-content/uploads/sites/73/2021/11/26-thunder.png'
+      },
+      sudbury_spartans: {
+        id: 'sudbury_spartans', name: 'Sudbury Spartans', city: 'Sudbury, ON',
+        lat: 46.4900, lng: -81.0700, fieldLat: 46.46920, fieldLng: -80.99990,
+        fieldName: 'James Jerome Sports Complex', fieldAddress: '112-198 Centennial Dr, Sudbury, ON',
+        color: '#1d4ed8', initials: 'SU',
+        logo: 'https://osfl.club/wp-content/uploads/sites/73/2022/01/sudbury-Spartans-logo.png'
+      },
+      toronto_jr_argos: {
+        id: 'toronto_jr_argos', name: 'Toronto Jr. Argos', city: 'Toronto, ON',
+        lat: 43.7320, lng: -79.5150, fieldLat: 43.77800, fieldLng: -79.45250,
+        fieldName: 'Esther Shiner Civic Stadium', fieldAddress: '5720 Bathurst St, Toronto, ON',
+        color: '#0369a1', initials: 'TA',
+        logo: 'https://osfl.club/wp-content/uploads/sites/73/2023/02/Toronto_JrArgos.png'
+      },
+      waterloo_jr_warriors: {
+        id: 'waterloo_jr_warriors', name: 'Waterloo Jr. Warriors', city: 'Waterloo, ON',
+        lat: 43.4600, lng: -80.4900, fieldLat: 43.47429, fieldLng: -80.54963,
+        fieldName: 'Warrior Field (U of Waterloo)', fieldAddress: '252 Columbia St W, Waterloo, ON',
+        color: '#a16207', initials: 'WW',
+        logo: 'https://osfl.club/wp-content/uploads/sites/73/2023/02/Waterloo_JrWarriors.png'
+      },
+      woodstock_wolverines: {
+        id: 'woodstock_wolverines', name: 'Woodstock Wolverines', city: 'Woodstock, ON',
+        lat: 43.1300, lng: -80.7500, fieldLat: 43.1350, fieldLng: -80.7200,
+        fieldName: 'Cowan Sportsplex', fieldAddress: '895 Ridgewood Dr, Woodstock, ON',
+        color: '#15803d', initials: 'WO',
+        logo: 'https://osfl.club/wp-content/uploads/sites/73/2026/05/Woodstock-1.png'
+      },
+      york_lions: {
+        id: 'york_lions', name: 'York Lions / York Region', city: 'Aurora / York Region, ON',
+        lat: 44.0500, lng: -79.4700, fieldLat: 44.00337, fieldLng: -79.45414,
+        fieldName: 'St. Maximilian Kolbe CHS', fieldAddress: '278 Wellington St E, Aurora, ON',
+        color: '#b91c1c', initials: 'YL',
+        logo: 'https://osfl.club/wp-content/uploads/sites/73/2021/11/33-york.png'
+      }
+    };
+
+    // =========================================================================
+    // 2. COMPLETE 2026 OSFL & OFFL ROSTER DATA (Backed by TeamLinkt Standings)
+    // =========================================================================
+    const TEAMS = [
+      // --- OSFL 2026 U10 ---
+      { league: 'OSFL', age: 'U10', tier: 'AAA', conference: 'Provincial', divisionLabel: 'U10 AAA', teamName: 'U10 AAA Niagara Generals', clubId: 'niagara_generals' },
+      { league: 'OSFL', age: 'U10', tier: 'AAA', conference: 'Provincial', divisionLabel: 'U10 AAA', teamName: 'U10 AAA Durham Dolphins', clubId: 'durham_dolphins' },
+      { league: 'OSFL', age: 'U10', tier: 'AAA', conference: 'Provincial', divisionLabel: 'U10 AAA', teamName: 'U10 AAA London Jr Mustangs', clubId: 'london_jr_mustangs' },
+      { league: 'OSFL', age: 'U10', tier: 'AAA', conference: 'Provincial', divisionLabel: 'U10 AAA', teamName: 'U10 AAA Peel Panthers', clubId: 'peel_panthers' },
+      { league: 'OSFL', age: 'U10', tier: 'AAA', conference: 'Provincial', divisionLabel: 'U10 AAA', teamName: 'U10 AAA Burlington Stampeders', clubId: 'burlington_stampeders' },
+      { league: 'OSFL', age: 'U10', tier: 'AAA', conference: 'Provincial', divisionLabel: 'U10 AAA', teamName: 'U10 AAA Oakville Titans', clubId: 'oakville_titans' },
+      { league: 'OSFL', age: 'U10', tier: 'AAA', conference: 'Provincial', divisionLabel: 'U10 AAA', teamName: 'U10 AAA Scarborough Thunder', clubId: 'scarborough_thunder' },
+
+      { league: 'OSFL', age: 'U10', tier: 'AA', conference: 'Provincial', divisionLabel: 'U10 AA', teamName: 'U10 AA Brantford Bisons', clubId: 'brantford_bisons' },
+      { league: 'OSFL', age: 'U10', tier: 'AA', conference: 'Provincial', divisionLabel: 'U10 AA', teamName: 'U10 AA Hamilton Jr Tiger-Cats', clubId: 'hamilton_jr_ticats' },
+      { league: 'OSFL', age: 'U10', tier: 'AA', conference: 'Provincial', divisionLabel: 'U10 AA', teamName: 'U10 AA Guelph Jr Gryphons', clubId: 'guelph_jr_gryphons' },
+      { league: 'OSFL', age: 'U10', tier: 'AA', conference: 'Provincial', divisionLabel: 'U10 AA', teamName: 'U10 AA Peterborough Wolverines', clubId: 'peterborough_wolverines' },
+      { league: 'OSFL', age: 'U10', tier: 'AA', conference: 'Provincial', divisionLabel: 'U10 AA', teamName: 'U10 AA Waterloo Jr Warriors', clubId: 'waterloo_jr_warriors' },
+      { league: 'OSFL', age: 'U10', tier: 'AA', conference: 'Provincial', divisionLabel: 'U10 AA', teamName: 'U10 AA York Lions', clubId: 'york_lions' },
+      { league: 'OSFL', age: 'U10', tier: 'AA', conference: 'Provincial', divisionLabel: 'U10 AA', teamName: 'U10 AA Oshawa Hawkeyes', clubId: 'oshawa_hawkeyes' },
+      { league: 'OSFL', age: 'U10', tier: 'AA', conference: 'Provincial', divisionLabel: 'U10 AA', teamName: 'U10 AA Cambridge Lions', clubId: 'cambridge_lions' },
+
+      { league: 'OSFL', age: 'U10', tier: 'A', conference: 'Provincial', divisionLabel: 'U10 A', teamName: 'U10 A Durham Dolphins', clubId: 'durham_dolphins' },
+      { league: 'OSFL', age: 'U10', tier: 'A', conference: 'Provincial', divisionLabel: 'U10 A', teamName: 'U10 A Chatham-Kent Cougars', clubId: 'chatham_kent_cougars' },
+      { league: 'OSFL', age: 'U10', tier: 'A', conference: 'Provincial', divisionLabel: 'U10 A', teamName: 'U10 A Mississauga Huskies', clubId: 'mississauga_huskies' },
+      { league: 'OSFL', age: 'U10', tier: 'A', conference: 'Provincial', divisionLabel: 'U10 A', teamName: 'U10 A Peel Panthers', clubId: 'peel_panthers' },
+      { league: 'OSFL', age: 'U10', tier: 'A', conference: 'Provincial', divisionLabel: 'U10 A', teamName: 'U10 A Hamilton Jr Tiger-Cats', clubId: 'hamilton_jr_ticats' },
+
+      // --- OSFL 2026 U12 ---
+      { league: 'OSFL', age: 'U12', tier: 'AAA', conference: 'Provincial', divisionLabel: 'U12 AAA', teamName: 'U12 AAA London Jr Mustangs', clubId: 'london_jr_mustangs' },
+      { league: 'OSFL', age: 'U12', tier: 'AAA', conference: 'Provincial', divisionLabel: 'U12 AAA', teamName: 'U12 AAA Burlington Stampeders', clubId: 'burlington_stampeders' },
+      { league: 'OSFL', age: 'U12', tier: 'AAA', conference: 'Provincial', divisionLabel: 'U12 AAA', teamName: 'U12 AAA Durham Dolphins', clubId: 'durham_dolphins' },
+      { league: 'OSFL', age: 'U12', tier: 'AAA', conference: 'Provincial', divisionLabel: 'U12 AAA', teamName: 'U12 AAA Oakville Titans', clubId: 'oakville_titans' },
+      { league: 'OSFL', age: 'U12', tier: 'AAA', conference: 'Provincial', divisionLabel: 'U12 AAA', teamName: 'U12 AAA Peel Panthers', clubId: 'peel_panthers' },
+
+      { league: 'OSFL', age: 'U12', tier: 'AA', conference: 'East', divisionLabel: 'U12 AA East', teamName: 'U12 AA Toronto Jr Argos', clubId: 'toronto_jr_argos' },
+      { league: 'OSFL', age: 'U12', tier: 'AA', conference: 'East', divisionLabel: 'U12 AA East', teamName: 'U12 AA Peterborough Wolverines', clubId: 'peterborough_wolverines' },
+      { league: 'OSFL', age: 'U12', tier: 'AA', conference: 'East', divisionLabel: 'U12 AA East', teamName: 'U12 AA York Lions', clubId: 'york_lions' },
+      { league: 'OSFL', age: 'U12', tier: 'AA', conference: 'East', divisionLabel: 'U12 AA East', teamName: 'U12 AA Quinte Skyhawks', clubId: 'quinte_skyhawks' },
+      { league: 'OSFL', age: 'U12', tier: 'AA', conference: 'East', divisionLabel: 'U12 AA East', teamName: 'U12 AA Kingston Grenadiers', clubId: 'kingston_grenadiers' },
+      { league: 'OSFL', age: 'U12', tier: 'AA', conference: 'East', divisionLabel: 'U12 AA East', teamName: 'U12 AA Durham Dolphins', clubId: 'durham_dolphins' },
+      { league: 'OSFL', age: 'U12', tier: 'AA', conference: 'East', divisionLabel: 'U12 AA East', teamName: 'U12 AA Scarborough Thunder', clubId: 'scarborough_thunder' },
+      { league: 'OSFL', age: 'U12', tier: 'AA', conference: 'East', divisionLabel: 'U12 AA East', teamName: 'U12 AA Oshawa Hawkeyes', clubId: 'oshawa_hawkeyes' },
+      { league: 'OSFL', age: 'U12', tier: 'AA', conference: 'East', divisionLabel: 'U12 AA East', teamName: 'U12 AA North Toronto Sentinels', clubId: 'north_toronto_sentinels' },
+
+      { league: 'OSFL', age: 'U12', tier: 'AA', conference: 'West', divisionLabel: 'U12 AA West', teamName: 'U12 AA Waterloo Jr Warriors', clubId: 'waterloo_jr_warriors' },
+      { league: 'OSFL', age: 'U12', tier: 'AA', conference: 'West', divisionLabel: 'U12 AA West', teamName: 'U12 AA Hamilton Jr Tiger-Cats', clubId: 'hamilton_jr_ticats' },
+      { league: 'OSFL', age: 'U12', tier: 'AA', conference: 'West', divisionLabel: 'U12 AA West', teamName: 'U12 AA Brantford Bisons', clubId: 'brantford_bisons' },
+      { league: 'OSFL', age: 'U12', tier: 'AA', conference: 'West', divisionLabel: 'U12 AA West', teamName: 'U12 AA Guelph Jr Gryphons', clubId: 'guelph_jr_gryphons' },
+      { league: 'OSFL', age: 'U12', tier: 'AA', conference: 'West', divisionLabel: 'U12 AA West', teamName: 'U12 AA Niagara Generals', clubId: 'niagara_generals' },
+      { league: 'OSFL', age: 'U12', tier: 'AA', conference: 'West', divisionLabel: 'U12 AA West', teamName: 'U12 AA London Jr Mustangs', clubId: 'london_jr_mustangs' },
+      { league: 'OSFL', age: 'U12', tier: 'AA', conference: 'West', divisionLabel: 'U12 AA West', teamName: 'U12 AA Etobicoke Eagles', clubId: 'etobicoke_eagles' },
+      { league: 'OSFL', age: 'U12', tier: 'AA', conference: 'West', divisionLabel: 'U12 AA West', teamName: 'U12 AA Cambridge Lions', clubId: 'cambridge_lions' },
+      { league: 'OSFL', age: 'U12', tier: 'AA', conference: 'West', divisionLabel: 'U12 AA West', teamName: 'U12 AA Brampton Bulldogs', clubId: 'brampton_bulldogs' },
+      { league: 'OSFL', age: 'U12', tier: 'AA', conference: 'West', divisionLabel: 'U12 AA West', teamName: 'U12 AA Peel Panthers', clubId: 'peel_panthers' },
+
+      { league: 'OSFL', age: 'U12', tier: 'A', conference: 'Provincial', divisionLabel: 'U12 A', teamName: 'U12 A North Bay Bulldogs', clubId: 'north_bay_bulldogs' },
+      { league: 'OSFL', age: 'U12', tier: 'A', conference: 'Provincial', divisionLabel: 'U12 A', teamName: 'U12 A Sarnia Sturgeon A', clubId: 'sarnia_sturgeon' },
+      { league: 'OSFL', age: 'U12', tier: 'A', conference: 'Provincial', divisionLabel: 'U12 A', teamName: 'U12 A Mississauga Huskies', clubId: 'mississauga_huskies' },
+      { league: 'OSFL', age: 'U12', tier: 'A', conference: 'Provincial', divisionLabel: 'U12 A', teamName: 'U12 A Toronto Jr Argos', clubId: 'toronto_jr_argos' },
+      { league: 'OSFL', age: 'U12', tier: 'A', conference: 'Provincial', divisionLabel: 'U12 A', teamName: 'U12 A Niagara Generals', clubId: 'niagara_generals' },
+      { league: 'OSFL', age: 'U12', tier: 'A', conference: 'Provincial', divisionLabel: 'U12 A', teamName: 'U12 A Chatham-Kent Cougars', clubId: 'chatham_kent_cougars' },
+      { league: 'OSFL', age: 'U12', tier: 'A', conference: 'Provincial', divisionLabel: 'U12 A', teamName: 'U12 A Waterloo Jr Warriors', clubId: 'waterloo_jr_warriors' },
+
+      // --- OSFL 2026 U14 ---
+      { league: 'OSFL', age: 'U14', tier: 'AAA', conference: 'East', divisionLabel: 'U14 AAA East', teamName: 'U14 AAA Cumberland Panthers', clubId: 'cumberland_panthers' },
+      { league: 'OSFL', age: 'U14', tier: 'AAA', conference: 'East', divisionLabel: 'U14 AAA East', teamName: 'U14 AAA Durham Dolphins', clubId: 'durham_dolphins' },
+      { league: 'OSFL', age: 'U14', tier: 'AAA', conference: 'East', divisionLabel: 'U14 AAA East', teamName: 'U14 AAA Kingston Grenadiers', clubId: 'kingston_grenadiers' },
+      { league: 'OSFL', age: 'U14', tier: 'AAA', conference: 'East', divisionLabel: 'U14 AAA East', teamName: 'U14 AAA Myers Riders', clubId: 'myers_riders' },
+      { league: 'OSFL', age: 'U14', tier: 'AAA', conference: 'East', divisionLabel: 'U14 AAA East', teamName: 'U14 AAA Scarborough Thunder', clubId: 'scarborough_thunder' },
+      { league: 'OSFL', age: 'U14', tier: 'AAA', conference: 'East', divisionLabel: 'U14 AAA East', teamName: 'U14 AAA Peel Panthers', clubId: 'peel_panthers' },
+      { league: 'OSFL', age: 'U14', tier: 'AAA', conference: 'East', divisionLabel: 'U14 AAA East', teamName: 'U14 AAA Huronia Stallions', clubId: 'huronia_stallions' },
+      { league: 'OSFL', age: 'U14', tier: 'AAA', conference: 'East', divisionLabel: 'U14 AAA East', teamName: 'U14 AAA North Toronto Sentinels', clubId: 'north_toronto_sentinels' },
+
+      { league: 'OSFL', age: 'U14', tier: 'AAA', conference: 'West', divisionLabel: 'U14 AAA West', teamName: 'U14 AAA London Jr Mustangs', clubId: 'london_jr_mustangs' },
+      { league: 'OSFL', age: 'U14', tier: 'AAA', conference: 'West', divisionLabel: 'U14 AAA West', teamName: 'U14 AAA Oakville Titans', clubId: 'oakville_titans' },
+      { league: 'OSFL', age: 'U14', tier: 'AAA', conference: 'West', divisionLabel: 'U14 AAA West', teamName: 'U14 AAA Niagara Generals', clubId: 'niagara_generals' },
+      { league: 'OSFL', age: 'U14', tier: 'AAA', conference: 'West', divisionLabel: 'U14 AAA West', teamName: 'U14 AAA Waterloo Jr Warriors', clubId: 'waterloo_jr_warriors' },
+      { league: 'OSFL', age: 'U14', tier: 'AAA', conference: 'West', divisionLabel: 'U14 AAA West', teamName: 'U14 AAA Cambridge Lions', clubId: 'cambridge_lions' },
+      { league: 'OSFL', age: 'U14', tier: 'AAA', conference: 'West', divisionLabel: 'U14 AAA West', teamName: 'U14 AAA Essex Ravens', clubId: 'essex_ravens' },
+      { league: 'OSFL', age: 'U14', tier: 'AAA', conference: 'West', divisionLabel: 'U14 AAA West', teamName: 'U14 AAA Burlington Stampeders', clubId: 'burlington_stampeders' },
+      { league: 'OSFL', age: 'U14', tier: 'AAA', conference: 'West', divisionLabel: 'U14 AAA West', teamName: 'U14 AAA Hamilton Jr Tiger-Cats', clubId: 'hamilton_jr_ticats' },
+
+      { league: 'OSFL', age: 'U14', tier: 'AA', conference: 'East', divisionLabel: 'U14 AA East', teamName: 'U14 AA Quinte Skyhawks', clubId: 'quinte_skyhawks' },
+      { league: 'OSFL', age: 'U14', tier: 'AA', conference: 'East', divisionLabel: 'U14 AA East', teamName: 'U14 AA York Lions', clubId: 'york_lions' },
+      { league: 'OSFL', age: 'U14', tier: 'AA', conference: 'East', divisionLabel: 'U14 AA East', teamName: 'U14 AA Toronto Jr Argos', clubId: 'toronto_jr_argos' },
+      { league: 'OSFL', age: 'U14', tier: 'AA', conference: 'East', divisionLabel: 'U14 AA East', teamName: 'U14 AA Peterborough Wolverines', clubId: 'peterborough_wolverines' },
+      { league: 'OSFL', age: 'U14', tier: 'AA', conference: 'East', divisionLabel: 'U14 AA East', teamName: 'U14 AA Brampton Bulldogs', clubId: 'brampton_bulldogs' },
+      { league: 'OSFL', age: 'U14', tier: 'AA', conference: 'East', divisionLabel: 'U14 AA East', teamName: 'U14 AA North Bay Bulldogs', clubId: 'north_bay_bulldogs' },
+      { league: 'OSFL', age: 'U14', tier: 'AA', conference: 'East', divisionLabel: 'U14 AA East', teamName: 'U14 AA Clarington Knights', clubId: 'clarington_knights' },
+      { league: 'OSFL', age: 'U14', tier: 'AA', conference: 'East', divisionLabel: 'U14 AA East', teamName: 'U14 AA Oshawa Hawkeyes', clubId: 'oshawa_hawkeyes' },
+
+      { league: 'OSFL', age: 'U14', tier: 'AA', conference: 'West', divisionLabel: 'U14 AA West', teamName: 'U14 AA Brantford Bisons', clubId: 'brantford_bisons' },
+      { league: 'OSFL', age: 'U14', tier: 'AA', conference: 'West', divisionLabel: 'U14 AA West', teamName: 'U14 AA Guelph Jr Gryphons', clubId: 'guelph_jr_gryphons' },
+      { league: 'OSFL', age: 'U14', tier: 'AA', conference: 'West', divisionLabel: 'U14 AA West', teamName: 'U14 AA Sarnia Sturgeon', clubId: 'sarnia_sturgeon' },
+      { league: 'OSFL', age: 'U14', tier: 'AA', conference: 'West', divisionLabel: 'U14 AA West', teamName: 'U14 AA London Jr Mustangs', clubId: 'london_jr_mustangs' },
+      { league: 'OSFL', age: 'U14', tier: 'AA', conference: 'West', divisionLabel: 'U14 AA West', teamName: 'U14 AA Etobicoke Eagles', clubId: 'etobicoke_eagles' },
+      { league: 'OSFL', age: 'U14', tier: 'AA', conference: 'West', divisionLabel: 'U14 AA West', teamName: 'U14 AA Chatham-Kent Cougars', clubId: 'chatham_kent_cougars' },
+      { league: 'OSFL', age: 'U14', tier: 'AA', conference: 'West', divisionLabel: 'U14 AA West', teamName: 'U14 AA Niagara Spears', clubId: 'niagara_spears' },
+      { league: 'OSFL', age: 'U14', tier: 'AA', conference: 'West', divisionLabel: 'U14 AA West', teamName: 'U14 AA Mississauga Huskies', clubId: 'mississauga_huskies' },
+
+      { league: 'OSFL', age: 'U14', tier: 'A', conference: 'Provincial', divisionLabel: 'U14 A', teamName: 'U14 A Orangeville Outlaws', clubId: 'orangeville_outlaws' },
+      { league: 'OSFL', age: 'U14', tier: 'A', conference: 'Provincial', divisionLabel: 'U14 A', teamName: 'U14 A Niagara Generals', clubId: 'niagara_generals' },
+      { league: 'OSFL', age: 'U14', tier: 'A', conference: 'Provincial', divisionLabel: 'U14 A', teamName: 'U14 A Waterloo Jr Warriors', clubId: 'waterloo_jr_warriors' },
+      { league: 'OSFL', age: 'U14', tier: 'A', conference: 'Provincial', divisionLabel: 'U14 A', teamName: 'U14 A Peel Panthers', clubId: 'peel_panthers' },
+      { league: 'OSFL', age: 'U14', tier: 'A', conference: 'Provincial', divisionLabel: 'U14 A', teamName: 'U14 A Hamilton Jr Tiger-Cats', clubId: 'hamilton_jr_ticats' },
+
+      // --- OSFL 2026 U16 ---
+      { league: 'OSFL', age: 'U16', tier: 'AAA', conference: 'East', divisionLabel: 'U16 AAA East', teamName: 'U16 AAA Cumberland Panthers', clubId: 'cumberland_panthers' },
+      { league: 'OSFL', age: 'U16', tier: 'AAA', conference: 'East', divisionLabel: 'U16 AAA East', teamName: 'U16 AAA Brampton Bulldogs', clubId: 'brampton_bulldogs' },
+      { league: 'OSFL', age: 'U16', tier: 'AAA', conference: 'East', divisionLabel: 'U16 AAA East', teamName: 'U16 AAA Durham Dolphins', clubId: 'durham_dolphins' },
+      { league: 'OSFL', age: 'U16', tier: 'AAA', conference: 'East', divisionLabel: 'U16 AAA East', teamName: 'U16 AAA North Toronto Sentinels', clubId: 'north_toronto_sentinels' },
+      { league: 'OSFL', age: 'U16', tier: 'AAA', conference: 'East', divisionLabel: 'U16 AAA East', teamName: 'U16 AAA Myers Riders', clubId: 'myers_riders' },
+      { league: 'OSFL', age: 'U16', tier: 'AAA', conference: 'East', divisionLabel: 'U16 AAA East', teamName: 'U16 AAA Kingston Grenadiers', clubId: 'kingston_grenadiers' },
+      { league: 'OSFL', age: 'U16', tier: 'AAA', conference: 'East', divisionLabel: 'U16 AAA East', teamName: 'U16 AAA Peel Panthers', clubId: 'peel_panthers' },
+      { league: 'OSFL', age: 'U16', tier: 'AAA', conference: 'East', divisionLabel: 'U16 AAA East', teamName: 'U16 AAA Huronia Stallions', clubId: 'huronia_stallions' },
+
+      { league: 'OSFL', age: 'U16', tier: 'AAA', conference: 'West', divisionLabel: 'U16 AAA West', teamName: 'U16 AAA London Jr Mustangs', clubId: 'london_jr_mustangs' },
+      { league: 'OSFL', age: 'U16', tier: 'AAA', conference: 'West', divisionLabel: 'U16 AAA West', teamName: 'U16 AAA Hamilton Jr Tiger-Cats', clubId: 'hamilton_jr_ticats' },
+      { league: 'OSFL', age: 'U16', tier: 'AAA', conference: 'West', divisionLabel: 'U16 AAA West', teamName: 'U16 AAA Burlington Stampeders', clubId: 'burlington_stampeders' },
+      { league: 'OSFL', age: 'U16', tier: 'AAA', conference: 'West', divisionLabel: 'U16 AAA West', teamName: 'U16 AAA Waterloo Jr Warriors', clubId: 'waterloo_jr_warriors' },
+      { league: 'OSFL', age: 'U16', tier: 'AAA', conference: 'West', divisionLabel: 'U16 AAA West', teamName: 'U16 AAA Oakville Titans', clubId: 'oakville_titans' },
+      { league: 'OSFL', age: 'U16', tier: 'AAA', conference: 'West', divisionLabel: 'U16 AAA West', teamName: 'U16 AAA Niagara Spears', clubId: 'niagara_spears' },
+      { league: 'OSFL', age: 'U16', tier: 'AAA', conference: 'West', divisionLabel: 'U16 AAA West', teamName: 'U16 AAA Guelph Jr Gryphons', clubId: 'guelph_jr_gryphons' },
+      { league: 'OSFL', age: 'U16', tier: 'AAA', conference: 'West', divisionLabel: 'U16 AAA West', teamName: 'U16 AAA Essex Ravens', clubId: 'essex_ravens' },
+
+      { league: 'OSFL', age: 'U16', tier: 'AA', conference: 'East', divisionLabel: 'U16 AA East', teamName: 'U16 AA Toronto Jr Argos', clubId: 'toronto_jr_argos' },
+      { league: 'OSFL', age: 'U16', tier: 'AA', conference: 'East', divisionLabel: 'U16 AA East', teamName: 'U16 AA Clarington Knights', clubId: 'clarington_knights' },
+      { league: 'OSFL', age: 'U16', tier: 'AA', conference: 'East', divisionLabel: 'U16 AA East', teamName: 'U16 AA Sault Sabercats', clubId: 'sault_sabercats' },
+      { league: 'OSFL', age: 'U16', tier: 'AA', conference: 'East', divisionLabel: 'U16 AA East', teamName: 'U16 AA York Lions', clubId: 'york_lions' },
+      { league: 'OSFL', age: 'U16', tier: 'AA', conference: 'East', divisionLabel: 'U16 AA East', teamName: 'U16 AA Sudbury Spartans', clubId: 'sudbury_spartans' },
+      { league: 'OSFL', age: 'U16', tier: 'AA', conference: 'East', divisionLabel: 'U16 AA East', teamName: 'U16 AA Scarborough Thunder', clubId: 'scarborough_thunder' },
+      { league: 'OSFL', age: 'U16', tier: 'AA', conference: 'East', divisionLabel: 'U16 AA East', teamName: 'U16 AA North Bay Bulldogs', clubId: 'north_bay_bulldogs' },
+      { league: 'OSFL', age: 'U16', tier: 'AA', conference: 'East', divisionLabel: 'U16 AA East', teamName: 'U16 AA Quinte Skyhawks', clubId: 'quinte_skyhawks' },
+      { league: 'OSFL', age: 'U16', tier: 'AA', conference: 'East', divisionLabel: 'U16 AA East', teamName: 'U16 AA Peterborough Wolverines', clubId: 'peterborough_wolverines' },
+      { league: 'OSFL', age: 'U16', tier: 'AA', conference: 'East', divisionLabel: 'U16 AA East', teamName: 'U16 AA Oshawa Hawkeyes', clubId: 'oshawa_hawkeyes' },
+
+      { league: 'OSFL', age: 'U16', tier: 'AA', conference: 'West', divisionLabel: 'U16 AA West', teamName: 'U16 AA Sarnia Sturgeon', clubId: 'sarnia_sturgeon' },
+      { league: 'OSFL', age: 'U16', tier: 'AA', conference: 'West', divisionLabel: 'U16 AA West', teamName: 'U16 AA Etobicoke Eagles', clubId: 'etobicoke_eagles' },
+      { league: 'OSFL', age: 'U16', tier: 'AA', conference: 'West', divisionLabel: 'U16 AA West', teamName: 'U16 AA Chatham-Kent Cougars', clubId: 'chatham_kent_cougars' },
+      { league: 'OSFL', age: 'U16', tier: 'AA', conference: 'West', divisionLabel: 'U16 AA West', teamName: 'U16 AA Woodstock Wolverines', clubId: 'woodstock_wolverines' },
+      { league: 'OSFL', age: 'U16', tier: 'AA', conference: 'West', divisionLabel: 'U16 AA West', teamName: 'U16 AA Brantford Bisons', clubId: 'brantford_bisons' },
+      { league: 'OSFL', age: 'U16', tier: 'AA', conference: 'West', divisionLabel: 'U16 AA West', teamName: 'U16 AA Cambridge Lions', clubId: 'cambridge_lions' },
+      { league: 'OSFL', age: 'U16', tier: 'AA', conference: 'West', divisionLabel: 'U16 AA West', teamName: 'U16 AA Forest City Thunderbirds', clubId: 'forest_city_thunderbirds' },
+      { league: 'OSFL', age: 'U16', tier: 'AA', conference: 'West', divisionLabel: 'U16 AA West', teamName: 'U16 AA North Halton Tide', clubId: 'north_halton_tide' },
+      { league: 'OSFL', age: 'U16', tier: 'AA', conference: 'West', divisionLabel: 'U16 AA West', teamName: 'U16 AA Waterloo Jr Warriors', clubId: 'waterloo_jr_warriors' },
+      { league: 'OSFL', age: 'U16', tier: 'AA', conference: 'West', divisionLabel: 'U16 AA West', teamName: 'U16 AA Mississauga Huskies', clubId: 'mississauga_huskies' },
+
+      // --- OSFL 2026 U18 ---
+      { league: 'OSFL', age: 'U18', tier: 'AAA', conference: 'East', divisionLabel: 'U18 AAA East', teamName: 'U18 AAA Kingston Grenadiers', clubId: 'kingston_grenadiers' },
+      { league: 'OSFL', age: 'U18', tier: 'AAA', conference: 'East', divisionLabel: 'U18 AAA East', teamName: 'U18 AAA Cumberland Panthers', clubId: 'cumberland_panthers' },
+      { league: 'OSFL', age: 'U18', tier: 'AAA', conference: 'East', divisionLabel: 'U18 AAA East', teamName: 'U18 AAA Myers Riders', clubId: 'myers_riders' },
+      { league: 'OSFL', age: 'U18', tier: 'AAA', conference: 'East', divisionLabel: 'U18 AAA East', teamName: 'U18 AAA North Toronto Sentinels', clubId: 'north_toronto_sentinels' },
+      { league: 'OSFL', age: 'U18', tier: 'AAA', conference: 'East', divisionLabel: 'U18 AAA East', teamName: 'U18 AAA Durham Dolphins', clubId: 'durham_dolphins' },
+      { league: 'OSFL', age: 'U18', tier: 'AAA', conference: 'East', divisionLabel: 'U18 AAA East', teamName: 'U18 AAA Cornwall Wildcats', clubId: 'cornwall_wildcats' },
+      { league: 'OSFL', age: 'U18', tier: 'AAA', conference: 'East', divisionLabel: 'U18 AAA East', teamName: 'U18 AAA Brampton Bulldogs', clubId: 'brampton_bulldogs' },
+      { league: 'OSFL', age: 'U18', tier: 'AAA', conference: 'East', divisionLabel: 'U18 AAA East', teamName: 'U18 AAA Sault Sabercats', clubId: 'sault_sabercats' },
+
+      { league: 'OSFL', age: 'U18', tier: 'AAA', conference: 'West', divisionLabel: 'U18 AAA West', teamName: 'U18 AAA Hamilton Jr Tiger-Cats', clubId: 'hamilton_jr_ticats' },
+      { league: 'OSFL', age: 'U18', tier: 'AAA', conference: 'West', divisionLabel: 'U18 AAA West', teamName: 'U18 AAA Niagara Spears', clubId: 'niagara_spears' },
+      { league: 'OSFL', age: 'U18', tier: 'AAA', conference: 'West', divisionLabel: 'U18 AAA West', teamName: 'U18 AAA Waterloo Jr Warriors', clubId: 'waterloo_jr_warriors' },
+      { league: 'OSFL', age: 'U18', tier: 'AAA', conference: 'West', divisionLabel: 'U18 AAA West', teamName: 'U18 AAA Cambridge Lions', clubId: 'cambridge_lions' },
+      { league: 'OSFL', age: 'U18', tier: 'AAA', conference: 'West', divisionLabel: 'U18 AAA West', teamName: 'U18 AAA London Jr Mustangs', clubId: 'london_jr_mustangs' },
+      { league: 'OSFL', age: 'U18', tier: 'AAA', conference: 'West', divisionLabel: 'U18 AAA West', teamName: 'U18 AAA Essex Ravens', clubId: 'essex_ravens' },
+      { league: 'OSFL', age: 'U18', tier: 'AAA', conference: 'West', divisionLabel: 'U18 AAA West', teamName: 'U18 AAA Burlington Stampeders', clubId: 'burlington_stampeders' },
+      { league: 'OSFL', age: 'U18', tier: 'AAA', conference: 'West', divisionLabel: 'U18 AAA West', teamName: 'U18 AAA Brantford Bisons', clubId: 'brantford_bisons' },
+
+      { league: 'OSFL', age: 'U18', tier: 'AA', conference: 'East', divisionLabel: 'U18 AA East', teamName: 'U18 AA Huronia Stallions', clubId: 'huronia_stallions' },
+      { league: 'OSFL', age: 'U18', tier: 'AA', conference: 'East', divisionLabel: 'U18 AA East', teamName: 'U18 AA Toronto Jr Argos', clubId: 'toronto_jr_argos' },
+      { league: 'OSFL', age: 'U18', tier: 'AA', conference: 'East', divisionLabel: 'U18 AA East', teamName: 'U18 AA Quinte Skyhawks', clubId: 'quinte_skyhawks' },
+      { league: 'OSFL', age: 'U18', tier: 'AA', conference: 'East', divisionLabel: 'U18 AA East', teamName: 'U18 AA Scarborough Thunder', clubId: 'scarborough_thunder' },
+      { league: 'OSFL', age: 'U18', tier: 'AA', conference: 'East', divisionLabel: 'U18 AA East', teamName: 'U18 AA Peterborough Wolverines', clubId: 'peterborough_wolverines' },
+      { league: 'OSFL', age: 'U18', tier: 'AA', conference: 'East', divisionLabel: 'U18 AA East', teamName: 'U18 AA Sudbury Spartans', clubId: 'sudbury_spartans' },
+      { league: 'OSFL', age: 'U18', tier: 'AA', conference: 'East', divisionLabel: 'U18 AA East', teamName: 'U18 AA Oshawa Hawkeyes', clubId: 'oshawa_hawkeyes' },
+      { league: 'OSFL', age: 'U18', tier: 'AA', conference: 'East', divisionLabel: 'U18 AA East', teamName: 'U18 AA Clarington Knights', clubId: 'clarington_knights' },
+      { league: 'OSFL', age: 'U18', tier: 'AA', conference: 'East', divisionLabel: 'U18 AA East', teamName: 'U18 AA York Lions', clubId: 'york_lions' },
+      { league: 'OSFL', age: 'U18', tier: 'AA', conference: 'East', divisionLabel: 'U18 AA East', teamName: 'U18 AA North Bay Bulldogs', clubId: 'north_bay_bulldogs' },
+
+      { league: 'OSFL', age: 'U18', tier: 'AA', conference: 'West', divisionLabel: 'U18 AA West', teamName: 'U18 AA Guelph Jr Gryphons', clubId: 'guelph_jr_gryphons' },
+      { league: 'OSFL', age: 'U18', tier: 'AA', conference: 'West', divisionLabel: 'U18 AA West', teamName: 'U18 AA Etobicoke Eagles', clubId: 'etobicoke_eagles' },
+      { league: 'OSFL', age: 'U18', tier: 'AA', conference: 'West', divisionLabel: 'U18 AA West', teamName: 'U18 AA Sarnia Sturgeon', clubId: 'sarnia_sturgeon' },
+      { league: 'OSFL', age: 'U18', tier: 'AA', conference: 'West', divisionLabel: 'U18 AA West', teamName: 'U18 AA Peel Panthers', clubId: 'peel_panthers' },
+      { league: 'OSFL', age: 'U18', tier: 'AA', conference: 'West', divisionLabel: 'U18 AA West', teamName: 'U18 AA Chatham-Kent Cougars', clubId: 'chatham_kent_cougars' },
+      { league: 'OSFL', age: 'U18', tier: 'AA', conference: 'West', divisionLabel: 'U18 AA West', teamName: 'U18 AA Oakville Titans', clubId: 'oakville_titans' },
+      { league: 'OSFL', age: 'U18', tier: 'AA', conference: 'West', divisionLabel: 'U18 AA West', teamName: 'U18 AA Woodstock Wolverines', clubId: 'woodstock_wolverines' },
+      { league: 'OSFL', age: 'U18', tier: 'AA', conference: 'West', divisionLabel: 'U18 AA West', teamName: 'U18 AA North Halton Tide', clubId: 'north_halton_tide' },
+      { league: 'OSFL', age: 'U18', tier: 'AA', conference: 'West', divisionLabel: 'U18 AA West', teamName: 'U18 AA Forest City Thunderbirds', clubId: 'forest_city_thunderbirds' },
+      { league: 'OSFL', age: 'U18', tier: 'AA', conference: 'West', divisionLabel: 'U18 AA West', teamName: 'U18 AA Mississauga Huskies', clubId: 'mississauga_huskies' },
+
+      // --- OFFL 2026 U10 ---
+      { league: 'OFFL', age: 'U10', tier: 'Open', conference: 'East', divisionLabel: 'OFFL U10 East', teamName: 'U10 Durham Dolphins', clubId: 'durham_dolphins' },
+      { league: 'OFFL', age: 'U10', tier: 'Open', conference: 'East', divisionLabel: 'OFFL U10 East', teamName: 'U10 Peel Panthers', clubId: 'peel_panthers' },
+      { league: 'OFFL', age: 'U10', tier: 'AAA', conference: 'East', divisionLabel: 'OFFL U10 East', teamName: 'U10 AAA Fall Stampeders', clubId: 'burlington_stampeders' },
+      { league: 'OFFL', age: 'U10', tier: 'AAA', conference: 'East', divisionLabel: 'OFFL U10 East', teamName: 'U10 Scarborough Thunder AAA', clubId: 'scarborough_thunder' },
+      { league: 'OFFL', age: 'U10', tier: 'Open', conference: 'East', divisionLabel: 'OFFL U10 East', teamName: 'U10 York Region Lions', clubId: 'york_lions' },
+
+      { league: 'OFFL', age: 'U10', tier: 'Open', conference: 'West', divisionLabel: 'OFFL U10 West', teamName: '2026 U10 Fall Generals', clubId: 'niagara_generals' },
+      { league: 'OFFL', age: 'U10', tier: 'AA', conference: 'West', divisionLabel: 'OFFL U10 West', teamName: 'U10AA Hamilton Jr Ti-Cats', clubId: 'hamilton_jr_ticats' },
+      { league: 'OFFL', age: 'U10', tier: 'AA', conference: 'West', divisionLabel: 'OFFL U10 West', teamName: 'U10 Brantford Bisons AA', clubId: 'brantford_bisons' },
+      { league: 'OFFL', age: 'U10', tier: 'Open', conference: 'West', divisionLabel: 'OFFL U10 West', teamName: 'U10 Waterloo Jr Warriors', clubId: 'waterloo_jr_warriors' },
+      { league: 'OFFL', age: 'U10', tier: 'Open', conference: 'West', divisionLabel: 'OFFL U10 West', teamName: 'Cambridge Lions U10 (OFFL)', clubId: 'cambridge_lions' },
+
+      // --- OFFL 2026 U12 ---
+      { league: 'OFFL', age: 'U12', tier: 'Open', conference: 'East', divisionLabel: 'OFFL U12 East', teamName: 'U12 Durham Dolphins 1', clubId: 'durham_dolphins' },
+      { league: 'OFFL', age: 'U12', tier: 'AA', conference: 'East', divisionLabel: 'OFFL U12 East', teamName: 'U12 AA OFFL Kingston Grenadiers', clubId: 'kingston_grenadiers' },
+      { league: 'OFFL', age: 'U12', tier: 'Open', conference: 'East', divisionLabel: 'OFFL U12 East', teamName: 'U12 Durham Dolphins 2', clubId: 'durham_dolphins' },
+      { league: 'OFFL', age: 'U12', tier: 'Open', conference: 'East', divisionLabel: 'OFFL U12 East', teamName: 'U12 Etobicoke Eagles Fall', clubId: 'etobicoke_eagles' },
+      { league: 'OFFL', age: 'U12', tier: 'AAA', conference: 'East', divisionLabel: 'OFFL U12 East', teamName: 'U12 Scarborough Thunder AAA', clubId: 'scarborough_thunder' },
+      { league: 'OFFL', age: 'U12', tier: 'AA', conference: 'East', divisionLabel: 'OFFL U12 East', teamName: 'U12 AA OFFL Peterborough Wolverines', clubId: 'peterborough_wolverines' },
+      { league: 'OFFL', age: 'U12', tier: 'Open', conference: 'East', divisionLabel: 'OFFL U12 East', teamName: 'U12 Fall Quinte Skyhawks', clubId: 'quinte_skyhawks' },
+      { league: 'OFFL', age: 'U12', tier: 'Open', conference: 'East', divisionLabel: 'OFFL U12 East', teamName: 'U12 Oshawa Hawkeyes', clubId: 'oshawa_hawkeyes' },
+      { league: 'OFFL', age: 'U12', tier: 'Open', conference: 'East', divisionLabel: 'OFFL U12 East', teamName: 'U12 York Region Lions', clubId: 'york_lions' },
+
+      { league: 'OFFL', age: 'U12', tier: 'AA', conference: 'West', divisionLabel: 'OFFL U12 West', teamName: 'U12 Brantford Bisons AA', clubId: 'brantford_bisons' },
+      { league: 'OFFL', age: 'U12', tier: 'AA', conference: 'West', divisionLabel: 'OFFL U12 West', teamName: 'U12AA Hamilton Jr Ti-Cats', clubId: 'hamilton_jr_ticats' },
+      { league: 'OFFL', age: 'U12', tier: 'Open', conference: 'West', divisionLabel: 'OFFL U12 West', teamName: '2026 U12 Fall Generals', clubId: 'niagara_generals' },
+      { league: 'OFFL', age: 'U12', tier: 'Open', conference: 'West', divisionLabel: 'OFFL U12 West', teamName: 'U12 Peel Panthers', clubId: 'peel_panthers' },
+      { league: 'OFFL', age: 'U12', tier: 'Open', conference: 'West', divisionLabel: 'OFFL U12 West', teamName: 'U12 Oakville Titans', clubId: 'oakville_titans' },
+      { league: 'OFFL', age: 'U12', tier: 'AAA', conference: 'West', divisionLabel: 'OFFL U12 West', teamName: 'U12 AAA Fall Stampeders', clubId: 'burlington_stampeders' },
+      { league: 'OFFL', age: 'U12', tier: 'Open', conference: 'West', divisionLabel: 'OFFL U12 West', teamName: 'U12 Waterloo Jr Warriors', clubId: 'waterloo_jr_warriors' },
+      { league: 'OFFL', age: 'U12', tier: 'Open', conference: 'West', divisionLabel: 'OFFL U12 West', teamName: 'Cambridge Lions U12 (OFFL)', clubId: 'cambridge_lions' },
+      { league: 'OFFL', age: 'U12', tier: 'Open', conference: 'West', divisionLabel: 'OFFL U12 West', teamName: 'Guelph Jr. Gryphons - U12', clubId: 'guelph_jr_gryphons' },
+      { league: 'OFFL', age: 'U12', tier: 'Open', conference: 'West', divisionLabel: 'OFFL U12 West', teamName: 'OFFL U12 Mississauga Huskies 2026', clubId: 'mississauga_huskies' },
+
+      // --- OFFL 2026 U14 ---
+      { league: 'OFFL', age: 'U14', tier: 'Open', conference: 'East', divisionLabel: 'OFFL U14 East', teamName: 'U14 Durham Dolphins', clubId: 'durham_dolphins' },
+      { league: 'OFFL', age: 'U14', tier: 'AAA', conference: 'East', divisionLabel: 'OFFL U14 East', teamName: 'U14 Scarborough Thunder AAA', clubId: 'scarborough_thunder' },
+      { league: 'OFFL', age: 'U14', tier: 'Open', conference: 'East', divisionLabel: 'OFFL U14 East', teamName: 'U14 Fall Quinte Skyhawks', clubId: 'quinte_skyhawks' },
+      { league: 'OFFL', age: 'U14', tier: 'AA', conference: 'East', divisionLabel: 'OFFL U14 East', teamName: 'U14 AA OFFL Peterborough Wolverines', clubId: 'peterborough_wolverines' },
+      { league: 'OFFL', age: 'U14', tier: 'Open', conference: 'East', divisionLabel: 'OFFL U14 East', teamName: 'U14 York Region Lions', clubId: 'york_lions' },
+      { league: 'OFFL', age: 'U14', tier: 'AA', conference: 'East', divisionLabel: 'OFFL U14 East', teamName: 'U14 AA Clarington Knights Fall', clubId: 'clarington_knights' },
+      { league: 'OFFL', age: 'U14', tier: 'Open', conference: 'East', divisionLabel: 'OFFL U14 East', teamName: 'OFFL U14 Mississauga Huskies 2026', clubId: 'mississauga_huskies' },
+      { league: 'OFFL', age: 'U14', tier: 'Open', conference: 'East', divisionLabel: 'OFFL U14 East', teamName: 'U14 Oshawa Hawkeyes', clubId: 'oshawa_hawkeyes' },
+      { league: 'OFFL', age: 'U14', tier: 'AA', conference: 'East', divisionLabel: 'OFFL U14 East', teamName: 'U14 North Toronto AA OFFL', clubId: 'north_toronto_sentinels' },
+
+      { league: 'OFFL', age: 'U14', tier: 'Open', conference: 'West', divisionLabel: 'OFFL U14 West', teamName: 'Cambridge Lions U14 (OFFL)', clubId: 'cambridge_lions' },
+      { league: 'OFFL', age: 'U14', tier: 'Open', conference: 'West', divisionLabel: 'OFFL U14 West', teamName: '2026 U14 Fall Generals', clubId: 'niagara_generals' },
+      { league: 'OFFL', age: 'U14', tier: 'Open', conference: 'West', divisionLabel: 'OFFL U14 West', teamName: 'U14 Oakville Titans', clubId: 'oakville_titans' },
+      { league: 'OFFL', age: 'U14', tier: 'AA', conference: 'West', divisionLabel: 'OFFL U14 West', teamName: 'U14 Brantford Bisons AA', clubId: 'brantford_bisons' },
+      { league: 'OFFL', age: 'U14', tier: 'AA', conference: 'West', divisionLabel: 'OFFL U14 West', teamName: 'U14AA Hamilton Jr Ti-Cats', clubId: 'hamilton_jr_ticats' },
+      { league: 'OFFL', age: 'U14', tier: 'Open', conference: 'West', divisionLabel: 'OFFL U14 West', teamName: 'U14 Waterloo Jr Warriors', clubId: 'waterloo_jr_warriors' },
+      { league: 'OFFL', age: 'U14', tier: 'Open', conference: 'West', divisionLabel: 'OFFL U14 West', teamName: 'U14 Peel Panthers', clubId: 'peel_panthers' },
+      { league: 'OFFL', age: 'U14', tier: 'AAA', conference: 'West', divisionLabel: 'OFFL U14 West', teamName: 'U14 AAA Fall Stampeders', clubId: 'burlington_stampeders' },
+      { league: 'OFFL', age: 'U14', tier: 'Open', conference: 'West', divisionLabel: 'OFFL U14 West', teamName: 'Guelph Jr. Gryphons - U14', clubId: 'guelph_jr_gryphons' }
+    ];
+
+
+
+    // =========================================================================
+    // 3. STATE
+    // =========================================================================
+    const state = {
+      season: 'ALL',
+      age: 'ALL',
+      tier: 'ALL',
+      conference: 'ALL'
+    };
+
+    // =========================================================================
+    // 4. MAP INITIALIZATION
+    // =========================================================================
+    const map = L.map('map', {
+      center: [43.65, -79.6],
+      zoom: 8,
+      zoomControl: true,
+      attributionControl: false
+    });
+
+    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+      maxZoom: 18,
+      attribution: 'Tiles &copy; Esri &mdash; Source: Esri, DeLorme, NAVTEQ, USGS, NRCAN'
+    }).addTo(map);
+
+    const markersLayer = L.layerGroup().addTo(map);
+
+    function getClubCoords(club) {
+      return {
+        lat: club.fieldLat,
+        lng: club.fieldLng,
+        isFieldZoom: map.getZoom() >= 11
+      };
+    }
+
+    // =========================================================================
+    // 5. FILTERING
+    // =========================================================================
+    function getFilteredTeams() {
+      return TEAMS.filter((t) => {
+        if (state.season !== 'ALL' && t.league !== state.season) return false;
+        if (state.age !== 'ALL' && t.age !== state.age) return false;
+        if (state.tier !== 'ALL' && t.tier !== state.tier) return false;
+        if (state.conference !== 'ALL' && t.conference !== state.conference) return false;
+        return true;
+      });
+    }
+
+    function groupTeamsByClub(filteredTeams) {
+      const mapByClub = new Map();
+      for (const t of filteredTeams) {
+        if (!mapByClub.has(t.clubId)) {
+          mapByClub.set(t.clubId, { club: CLUBS[t.clubId], teams: [] });
+        }
+        mapByClub.get(t.clubId).teams.push(t);
+      }
+      return Array.from(mapByClub.values()).sort((a, b) => a.club.name.localeCompare(b.club.name));
+    }
+
+    // =========================================================================
+    // 6. MAP MARKERS
+    // =========================================================================
+    function createClubDivIcon(club, isFieldZoom) {
+      const labelText = isFieldZoom ? club.fieldName : club.name.replace(' Jr.', ' Jr');
+      const html = `
+        <div class="club-marker-wrap ${isFieldZoom ? 'is-field-zoom' : ''}">
+          <div class="club-logo-ring">
+            <img src="${club.logo}" alt="${club.name}" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';" />
+            <div class="club-fallback" style="display:none; background:${club.color};">${club.initials}</div>
+          </div>
+          <div class="club-city-pill">${labelText}</div>
+        </div>
+      `;
+      return L.divIcon({
+        className: '',
+        html,
+        iconSize: [110, 62],
+        iconAnchor: [55, 23],
+        popupAnchor: [0, -24]
+      });
+    }
+
+    function buildPopupHtml(entry) {
+      const { club, teams } = entry;
+      const badges = teams
+        .map((t) => `<span style="display:inline-block; background:#f1f5f9; border:1px solid #cbd5e1; color:#1e293b; font-size:11px; padding:2px 6px; border-radius:6px;">${t.divisionLabel.startsWith(t.league) ? t.divisionLabel : t.league + ' • ' + t.divisionLabel}</span>`)
+        .join(' ');
+      return `
+        <div style="min-width:220px; max-width:270px; font-family:Inter,sans-serif;">
+          <div style="display:flex; align-items:center; gap:10px; margin-bottom:8px;">
+            <img src="${club.logo}" alt="${club.name}" style="width:40px; height:40px; object-fit:contain; flex-shrink:0;" onerror="this.style.display='none';" />
+            <div>
+              <div style="font-weight:700; font-size:14px; color:#0f172a;">${club.name}</div>
+              <div style="font-size:11px; color:#475569;">${club.city}</div>
+              <div style="font-size:11px; color:#b45309; font-weight:600; margin-top:2px;">&#127967; ${club.fieldName}</div>
+              <div style="font-size:10px; color:#64748b;">${club.fieldAddress}</div>
+            </div>
+          </div>
+          <div style="display:flex; flex-wrap:wrap; gap:4px; margin-bottom:10px;">
+            ${badges}
+          </div>
+          <button type="button" onclick="window.__zoomToField('${club.id}')" style="width:100%; padding:6px 10px; border-radius:8px; font-weight:600; font-size:12px; border:1px solid #cbd5e1; cursor:pointer; background:#f8fafc; color:#0f172a;">
+            Zoom to Field
+          </button>
+        </div>
+      `;
+    }
+
+    window.__normalizeLogo = function (img) {
+      if (!img.naturalWidth || !img.naturalHeight) return;
+      const ratio = Math.max(0.65, Math.min(1.85, img.naturalWidth / img.naturalHeight));
+      const targetArea = 44 * 44;
+      img.style.width = Math.round(Math.sqrt(targetArea * ratio)) + 'px';
+      img.style.height = Math.round(Math.sqrt(targetArea / ratio)) + 'px';
+    };
+
+    window.__zoomToField = function (clubId) {
+      const c = CLUBS[clubId];
+      map.setView([c.fieldLat, c.fieldLng], 15, { animate: true });
+    };
+
+    function renderMarkers(groupedClubs) {
+      markersLayer.clearLayers();
+      const isFieldZoom = map.getZoom() >= 11;
+      for (const entry of groupedClubs) {
+        const { club } = entry;
+        const pt = getClubCoords(club);
+        const marker = L.marker([pt.lat, pt.lng], {
+          icon: createClubDivIcon(club, isFieldZoom)
+        });
+
+        marker.on('click', () => {
+          marker.bindPopup(buildPopupHtml(entry)).openPopup();
+        });
+
+        marker.addTo(markersLayer);
+      }
+    }
+
+    function fitMapToClubs(groupedClubs) {
+      if (groupedClubs.length === 0) return;
+      const bounds = L.latLngBounds(groupedClubs.map((g) => [g.club.fieldLat, g.club.fieldLng]));
+      map.fitBounds(bounds.pad(0.15), { maxZoom: 11, animate: true });
+    }
+
+    function updateStatus(grouped, filtered) {
+      const viewMode = map.getZoom() >= 11 ? 'Field View (Zoomed In)' : 'City View (Zoom In for Fields)';
+      document.getElementById('mapStatusBadge').textContent = `${grouped.length} Clubs • ${filtered.length} Teams • ${viewMode}`;
+      document.getElementById('sidebarStatus').textContent = `Showing ${grouped.length} clubs (${filtered.length} teams). Zoom in to see exact home fields.`;
+    }
+
+    function updateAll(shouldFit = false) {
+      const filtered = getFilteredTeams();
+      const grouped = groupTeamsByClub(filtered);
+
+      renderMarkers(grouped);
+      updateStatus(grouped, filtered);
+
+      if (shouldFit && grouped.length > 0) {
+        fitMapToClubs(grouped);
+      }
+    }
+
+    // =========================================================================
+    // 7. EVENT LISTENERS & INIT
+    // =========================================================================
+    document.getElementById('seasonSelect').addEventListener('change', (e) => {
+      state.season = e.target.value;
+      updateAll(true);
+    });
+
+    document.getElementById('ageSelect').addEventListener('change', (e) => {
+      state.age = e.target.value;
+      updateAll(true);
+    });
+
+    document.getElementById('tierSelect').addEventListener('change', (e) => {
+      state.tier = e.target.value;
+      updateAll(true);
+    });
+
+    document.getElementById('conferenceSelect').addEventListener('change', (e) => {
+      state.conference = e.target.value;
+      updateAll(true);
+    });
+
+    document.getElementById('fitMapBtn').addEventListener('click', () => {
+      const grouped = groupTeamsByClub(getFilteredTeams());
+      fitMapToClubs(grouped);
+    });
+
+    map.on('zoomend', () => {
+      const filtered = getFilteredTeams();
+      const grouped = groupTeamsByClub(filtered);
+      renderMarkers(grouped);
+      updateStatus(grouped, filtered);
+    });
+
+    // Initial render
+    updateAll(false);
+  </script>
+</body>
+</html>
